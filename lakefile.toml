@@ -1,0 +1,6 @@
+name = "LibAoc"
+version = "0.1.0"
+defaultTargets = ["LibAoc"]
+
+[[lean_lib]]
+name = "LibAoc"
