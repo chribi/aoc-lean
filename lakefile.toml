@@ -4,3 +4,7 @@ defaultTargets = ["LibAoc"]
 
 [[lean_lib]]
 name = "LibAoc"
+
+[[lean_exe]]
+name = "aoc2025_01"
+root = "Solutions.Aoc2025_01"
