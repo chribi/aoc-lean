@@ -13,3 +13,7 @@ name = "LibAoc"
 [[lean_exe]]
 name = "aoc2025_01"
 root = "Solutions.Aoc2025_01"
+
+[[lean_exe]]
+name = "aoc2026_01"
+root = "Solutions.Aoc2026_01"
