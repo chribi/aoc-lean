@@ -18,4 +18,7 @@ def aocMain [ToString α] [ToString β]
       IO.println s!"Part 2: {part2 input}"
       return 0
 
+def asSingleLine (input : Array String) : String := String.join input.toList
+def words (s : String) : List String := s.split Char.isWhitespace |>.toList |>.map (·.toString)
+
 end LibAoc.Cli
