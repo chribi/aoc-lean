@@ -68,4 +68,8 @@ instance : ToString (Pos2d h w) where
 instance : ToString (Map2d Char) where
   toString m := String.intercalate "\n" <| m.rows.toList.map (fun row ↦ String.ofList row.toList)
 
+instance : ToString (Map2d Nat) where
+  toString m := String.intercalate "\n" <| m.rows.toList.map
+    (fun row ↦ String.intercalate " " (row.toList.map toString))
+
 end

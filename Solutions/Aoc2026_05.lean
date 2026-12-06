@@ -1,8 +1,9 @@
 import LibAoc.Cli
+import LibAoc.Parse
 import Std.Data.HashSet
 import Mathlib.Data.Nat.Digits.Defs
 
-open LibAoc.Cli
+open LibAoc.Parse
 
 inductive Button where
   | append (n : Fin 10)
