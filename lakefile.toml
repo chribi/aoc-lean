@@ -2,6 +2,8 @@ name = "LibAoc"
 version = "0.1.0"
 defaultTargets = ["LibAoc"]
 
+allowNonModules = true
+
 [[require]]
 name = "mathlib"
 scope = "leanprover-community"
@@ -9,6 +11,10 @@ rev = "v4.36.0"
 
 [[lean_lib]]
 name = "LibAoc"
+
+[[lean_lib]]
+name = "Solutions"
+globs = ["Solutions.+"]
 
 [[lean_exe]]
 name = "aoc2025_01"

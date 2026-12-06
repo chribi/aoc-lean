@@ -8,4 +8,8 @@ Run solutions using
 lake exe aoc<year>_<day> path-to-input.txt
 ```
 
+Build all solutions:
+```sh
+lake build Solutions
+```
 
