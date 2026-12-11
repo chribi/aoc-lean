@@ -18,4 +18,13 @@ def aocMain [ToString α] [ToString β]
       IO.println s!"Part 2: {part2 input}"
       return 0
 
+-- input parser/preparation may return on option
+def aocMain' [ToString α] [ToString β]
+  (prepare : Array String → Option ι)
+  (part1 : ι → α)
+  (part2 : ι → β)
+  (args : List String)
+  : IO UInt32
+  := do aocMain prepare (Option.map part1) (Option.map part2) args
+
 end LibAoc.Cli
