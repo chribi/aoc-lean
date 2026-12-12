@@ -37,10 +37,6 @@ def adjHisto (g : AdjGraph) : List (Nat × Nat) :=
   let adjCounts := g.values.map List.length
   adjCounts.dedup.map (fun c ↦ (c, adjCounts.count c))
 
--- should be in Init.Data.Vector.Basic, probably need to update libs
-def Vector.modify (xs : Vector α n) (i : Nat) (f : α → α) : Vector α n :=
-  ⟨ xs.toArray.modify i f, by simp ⟩
-
 -- NOTE: working with 2d arrays/vectors is a bit annoying
 def set2 (m : Vector (Vector α n) n) (i j : Fin n) (x : α) : Vector (Vector α n) n :=
   m.modify i (·.set j x)
