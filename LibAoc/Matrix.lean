@@ -1,5 +1,6 @@
 -- todo: consolidate with map2d
 import Batteries.Data.Fin.Basic
+import Mathlib.Data.String.Defs
 
 @[ext]
 structure Mat (h w : Nat) (α : Type) where
@@ -10,6 +11,16 @@ structure Idx (h w : Nat) where
   row : Fin h
   col : Fin w
   deriving DecidableEq, Hashable, Repr, Ord
+
+instance : ToString (Idx h w) where
+  toString ij := s!"({ij.row.val}, {ij.col.val})"
+
+inductive Dir where
+  | left | up | right | down
+  deriving Repr, DecidableEq, Hashable, Inhabited, Ord
+
+def Dir.values : List Dir := [ .left, .up, .right, .down ]
+def Dir.toFin (d : Dir) : Fin 4 := ⟨d.ctorIdx, by cases d <;> decide⟩
 
 namespace Idx
 
@@ -38,6 +49,32 @@ def ofInts? (r c : Int) : Option (Idx h w) := do
 def delta [Zero α] [One α] (ij : Idx n n) : α :=
   if ij.row = ij.col then 1 else 0
 
+def foldl (h w : Nat) (f : α → Idx h w → α) (init : α) : α :=
+  Fin.foldl h (fun a i ↦
+    Fin.foldl w (fun b j ↦ f b (Idx.mk i j)) a) init
+
+def up (ij : Idx h w) : Option (Idx h w) :=
+  if ij.row.val > 0 then some ⟨⟨ij.row.val - 1, by omega⟩, ij.col⟩ else none
+
+def down (ij : Idx h w) : Option (Idx h w) :=
+  if h : ij.row.val + 1 < h then some ⟨⟨ij.row.val + 1,h⟩, ij.col⟩ else none
+
+def left (ij : Idx h w) : Option (Idx h w) :=
+  if ij.col.val > 0 then some ⟨ij.row, ⟨ij.col.val - 1, by omega⟩⟩ else none
+
+def right (ij : Idx h w) : Option (Idx h w) :=
+  if h : ij.col.val + 1 < w then some ⟨ij.row, ⟨ij.col.val + 1,h⟩⟩ else none
+
+def move (ij : Idx h w) (d : Dir) : Option (Idx h w) :=
+  match d with
+  | .left => ij.left
+  | .up => ij.up
+  | .right => ij.right
+  | .down => ij.down
+
+def neighbors (ij : Idx h w) : List (Idx h w) :=
+  Dir.values.filterMap ij.move
+
 end Idx
 
 -- not available in my lean library version :(
@@ -60,6 +97,8 @@ def ofRows (rows : Vector (Vector α w) h) : Mat h w α :=
   ofFn' fun i j ↦ rows[i][j]
 
 def map (m : Mat h w α) (f : α → β) : Mat h w β := ⟨m.data.map f⟩
+
+def empty : Mat 0 0 α := .mk ⟨#[], by simp⟩
 
 -- access
 def get (m : Mat h w α) (ij : Idx h w) : α :=
@@ -233,5 +272,18 @@ def solve? (A : Mat h w α) (b : Vector α h) : Option (Vector α w) :=
     none
 
 end Elim
+
+-- formatting
+def format [ToString α] (m : Mat h w α) (width : Nat := 1) (sep : String := " "): String :=
+  let formatRow : Fin h → String := fun i ↦
+    String.intercalate sep <| (List.finRange w).map (fun j ↦ (toString (m.get' i j)).leftpad width)
+
+  String.intercalate "\n" <| (List.finRange h).map formatRow
+
+instance [ToString α] : ToString (Mat h w α) where
+  toString := format
+
+instance (priority := high) : ToString (Mat h w Char) where
+  toString m := format (sep := "") m
 
 end Mat
