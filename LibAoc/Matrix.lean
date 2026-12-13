@@ -100,6 +100,9 @@ def map (m : Mat h w α) (f : α → β) : Mat h w β := ⟨m.data.map f⟩
 
 def empty : Mat 0 0 α := .mk ⟨#[], by simp⟩
 
+def const (h w : Nat) (c : α) : Mat h w α
+  := .mk (Vector.replicate (h * w) c)
+
 -- access
 def get (m : Mat h w α) (ij : Idx h w) : α :=
   m.data[ij.toFin]
