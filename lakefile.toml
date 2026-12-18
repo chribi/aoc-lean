@@ -56,3 +56,7 @@ root = "Solutions.Aoc2026_08"
 [[lean_exe]]
 name = "aoc2026_09"
 root = "Solutions.Aoc2026_09"
+
+[[lean_exe]]
+name = "aoc2026_10"
+root = "Solutions.Aoc2026_10"

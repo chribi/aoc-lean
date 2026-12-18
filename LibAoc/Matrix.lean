@@ -1,6 +1,8 @@
 -- todo: consolidate with map2d
 import Batteries.Data.Fin.Basic
 import Mathlib.Data.String.Defs
+import Mathlib.Data.Nat.Dist
+import Mathlib.Data.FinEnum
 
 @[ext]
 structure Mat (h w : Nat) (α : Type) where
@@ -31,6 +33,15 @@ theorem flatten_lt (ij : Idx h w) : ij.row * w + ij.col < h * w := by
     _ ≤ h * w := by
         apply Nat.mul_le_mul_right
         exact Nat.succ_le_of_lt (by omega)
+
+def equivProd : Idx h w ≃ Fin h × Fin w where
+  toFun ij := ⟨ij.row, ij.col⟩
+  invFun p := ⟨p.1, p.2⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+instance : FinEnum (Idx h w) :=
+  FinEnum.ofEquiv _ Idx.equivProd
 
 def toFin (ij : Idx h w) : Fin (h*w) :=
   ⟨ ij.row * w + ij.col, flatten_lt ij⟩
@@ -74,6 +85,9 @@ def move (ij : Idx h w) (d : Dir) : Option (Idx h w) :=
 
 def neighbors (ij : Idx h w) : List (Idx h w) :=
   Dir.values.filterMap ij.move
+
+def dist (ij ij': Idx h w) : Nat :=
+  (Nat.dist ij.row ij'.row) + (Nat.dist ij.col ij'.col)
 
 end Idx
 
@@ -119,6 +133,12 @@ def getRow (m : Mat h w α) (i : Fin h) : Vector α w :=
 def getCol (m : Mat h w α) (j : Fin w) : Vector α h :=
   Vector.ofFn fun i ↦ m.get' i j
 
+def find? (m : Mat h w α) (p : α → Bool) : Option α :=
+  m.data.find? p
+
+def findIdx? (m : Mat h w α) (p : α → Bool) : Option (Idx h w) :=
+  (m.data.findFinIdx? p).map Idx.ofFin
+
 -- modifications
 def set (m : Mat h w α) (ij : Idx h w) (x : α) : Mat h w α :=
   ⟨m.data.set ij.toFin x⟩
@@ -137,6 +157,9 @@ def swap (m : Mat h w α) (ij ij' : Idx h w) : Mat h w α :=
 
 instance : GetElem (Mat h w α) (Idx h w) α (fun _ _ ↦ True) where
   getElem m ij _ := m.get ij
+
+def subMat (m : Mat h w α) (r0 c0 h' w': Nat) (hh : r0 + h' ≤ h) (hw : c0 + w' ≤ w) : Mat h' w' α :=
+  .ofFn' fun i j ↦ m.get' ⟨r0 + i.val, by omega⟩ ⟨c0 + j.val, by omega⟩
 
 -- Algebra
 -- use vector instances where possible
@@ -290,3 +313,15 @@ instance (priority := high) : ToString (Mat h w Char) where
   toString m := format (sep := "") m
 
 end Mat
+
+-- useful as output type
+structure AnyMat α where
+  height : Nat
+  width : Nat
+  matrix : Mat height width α
+  deriving Repr
+
+instance : Inhabited (AnyMat α) := ⟨⟨0, 0, Mat.empty ⟩⟩
+
+instance : CoeOut (Mat h w α) (AnyMat α) where
+  coe m := ⟨h, w, m⟩

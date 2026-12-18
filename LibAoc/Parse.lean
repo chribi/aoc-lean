@@ -5,6 +5,12 @@ namespace LibAoc.Parse
 def asSingleLine (input : Array String) : String :=
   String.join input.toList
 
+def splitAtEmptyLines (input : Array String) : Array (Array String) :=
+  let (current, result) := input.foldl (fun (c, r) s ↦
+      if s = "" then (Array.empty, r.push c) else (c.push s, r))
+      (Array.empty, Array.empty)
+  result.push current
+
 def words (s : String) : List String :=
   s.split Char.isWhitespace |>.toList |>.map (·.toString)
 
