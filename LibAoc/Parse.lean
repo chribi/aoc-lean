@@ -27,7 +27,7 @@ def getInts (s : String) : List Int :=
 #guard getNats "12-34,5#6ab7" = [12, 34, 5, 6, 7]
 #guard getInts "+12,-34,-1,+23,5" = [12, -34, -1, 23, 5]
 
-def asMatrix (input : Array String) : (h : Nat) × (w : Nat) × (Mat h w Char) :=
+def asMatrix (input : Array String) : AnyMat Char :=
   let h := input.size
   if h = 0 then
     ⟨ 0, 0, Mat.empty ⟩
@@ -38,6 +38,6 @@ def asMatrix (input : Array String) : (h : Nat) × (w : Nat) × (Mat h w Char) :
       intro ij
       have : h*w ≤ d.size := by apply Nat.mul_div_le
       omega
-    ⟨ h, w, Mat.ofFn fun ij ↦ d[ij.toFin]'(hValid ij) ⟩
+    Mat.ofFn fun ij ↦ d[ij.toFin]'(hValid ij)
 
 end LibAoc.Parse

@@ -18,16 +18,13 @@ def readRegion (input : Array String) : Region :=
 def prepare (inputLines : Array String) : InputData :=
   inputLines |> splitAtEmptyLines |>.toList |>.map readRegion
 
-def neighbors (maze : Mat h w Char) (ij : Idx h w) : List (Idx h w × Nat) :=
-  ij.neighbors.filter (fun nb ↦ maze[nb] ≠ '#') |>.map (fun nb ↦ (nb, 1))
-
 def findStart (maze : Mat h w Char) : Option (Idx h w) := maze.findIdx? (· = '@')
 def findGoal (maze : Mat h w Char) : Option (Idx h w) := maze.findIdx? (· = 'S')
 
 def solveMaze (maze : Mat h w Char) : Option Nat := do
   let start ← findStart maze
   let goal ← findGoal maze
-  Graph.aStarDist (neighbors maze) (Idx.dist goal) start goal
+  Graph.aStarDistMap maze start goal
 
 def solveRegion (region : Region) : Nat :=
   region.filterMap (solveMaze ·.matrix) |>.sum
@@ -53,7 +50,7 @@ def allDists (maze : Maze) (goal : Nat) : Array Nat :=
   match toIdx maze goal with
   | none => Array.empty
   | some ij =>
-    let dists := Graph.distances (neighbors maze.matrix) ij
+    let dists := Graph.distancesMap maze.matrix ij
     -- fallback to very large number for unreachable nodes (should not happen in AoC input)
     Array.ofFn (n := maze.height*maze.width) (fun n ↦ dists.getD (Idx.ofFin n) 100000000)
 

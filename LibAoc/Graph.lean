@@ -2,6 +2,7 @@ import Std.Data.HashMap
 import Batteries.Data.BinaryHeap
 import Batteries.Data.BinaryHeap.Basic
 import Mathlib.Data.Fintype.Card
+import LibAoc.Matrix
 
 open Batteries (BinaryHeap)
 
@@ -73,5 +74,15 @@ def distancesBounded [BEq α] [Hashable α] (neighbors : α → List (α × Nat)
 -- For Fintype we can explore everything
 def distances [Fintype α] [BEq α] [Hashable α] (neighbors : α → List (α × Nat)) (start : α) : Std.HashMap α Nat :=
   distancesBounded neighbors start (Fintype.card α)
+
+-- helpers for typical AoC maps where '#' is a wall
+private def mapNeighbors (map : Mat h w Char) (ij : Idx h w) : List (Idx h w × Nat) :=
+  ij.neighbors.filter (fun nb ↦ map[nb] ≠ '#') |>.map (fun nb ↦ (nb, 1))
+
+def aStarDistMap (map : Mat h w Char) (start goal : Idx h w) : Option Nat :=
+  aStarDist (mapNeighbors  map) (Idx.dist goal) start goal
+
+def distancesMap (map : Mat h w Char) (start : Idx h w) : Std.HashMap (Idx h w) Nat :=
+  distances (mapNeighbors map) start
 
 end Graph
