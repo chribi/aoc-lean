@@ -1,6 +1,6 @@
 import LibAoc.Cli
 import LibAoc.Parse
-import LibAoc.Map2d
+import LibAoc.Matrix
 
 import Mathlib.Data.List.MinMax
 
@@ -37,10 +37,6 @@ def adjHisto (g : AdjGraph) : List (Nat × Nat) :=
   let adjCounts := g.values.map List.length
   adjCounts.dedup.map (fun c ↦ (c, adjCounts.count c))
 
--- NOTE: working with 2d arrays/vectors is a bit annoying
-def set2 (m : Vector (Vector α n) n) (i j : Fin n) (x : α) : Vector (Vector α n) n :=
-  m.modify i (·.set j x)
-
 def HashMap.find [BEq α] [Hashable α] (m : Std.HashMap α β) (p : α → β → Bool) : Option α := Id.run do
   for x in m do
     if p x.1 x.2 then return some x.1
@@ -55,9 +51,9 @@ def intersect : Option (List Nat) → Option (List Nat) → Option (List Nat)
   | none  , some b => some b
   | none  , none   => none
 
-def getCandidates (m : Vector (Vector Nat size) size) (g : AdjGraph) (i j : Fin size) : Option (List Nat) := do
-  let nb1 := if h : i.val > 0 then some <| m.get ⟪i - 1⟫ |>.get j else none
-  let nb2 := if h : j.val > 0 then some <| m.get i |>.get ⟪j-1⟫ else none
+def getCandidates (m : Mat size size Nat) (g : AdjGraph) (i j : Fin size) : Option (List Nat) := do
+  let nb1 := if h : i.val > 0 then some <| m.get' ⟪i-1⟫ j else none
+  let nb2 := if h : j.val > 0 then some <| m.get' i ⟪j-1⟫ else none
   -- candidates have to be adjacent to both up and left element (if existing)
   let nb1nbs := nb1.bind g.get?
   let nb2nbs := nb2.bind g.get?
@@ -72,16 +68,16 @@ def selectCandidate (candidates : List Nat) (g : AdjGraph) (used : Std.HashSet N
     |>.filter (fun c ↦ !used.contains c)
     |>.argmin (fun c ↦ unusedNeighbors c g used)
 
-def findNext (m :Vector (Vector Nat size) size) (g : AdjGraph) (used : Std.HashSet Nat) (i j : Fin size) : Option Nat := do
+def findNext (m : Mat size size Nat) (g : AdjGraph) (used : Std.HashSet Nat) (i j : Fin size) : Option Nat := do
   let cs ← getCandidates m g i j
   selectCandidate cs g used
 
-def buildMap (g : AdjGraph) : Option (Map2d Nat) := do
+def buildMap (g : AdjGraph) : Option (AnyMat Nat) := do
   let size := Nat.sqrt g.size
   guard (size * size = g.size)
   let mut used : Std.HashSet Nat := {}
-  let mut m : Vector (Vector Nat size) size
-    := Vector.replicate size (Vector.replicate size 0)
+  let mut m : Mat size size Nat
+    := Mat.const size size 0
   for i in List.finRange size do
     for j in List.finRange size do
       let mut elt := 0
@@ -89,32 +85,32 @@ def buildMap (g : AdjGraph) : Option (Map2d Nat) := do
         elt := (← HashMap.find g fun _ b ↦ b.length == 2)
       else
         elt := (← findNext m g used i j)
-      m := set2 m i j elt
+      m := m.set' i j elt
       used := used.insert elt
-  return ⟨ size, size, m ⟩
+  return m
 
 def prepareMap := buildMap ∘ toAdjGraph ∘ prepare
 
-def input := IO.FS.lines "input/2026-06.txt"
-set_option pp.rawOnError true
-#eval adjHisto <$> toAdjGraph <$> prepare <$> input
+-- def input := IO.FS.lines "input/2026-06.txt"
+-- set_option pp.rawOnError true
+-- #eval adjHisto <$> toAdjGraph <$> prepare <$> input
 
 def sampleInput := #["7-8", "6-9,8", "1-4,6", "5-7,6,2", "9-2,4", "3-1", "8-3"]
 #eval adjHisto <| toAdjGraph  <| prepare sampleInput
 #eval buildMap (toAdjGraph <| prepare sampleInput)
 
-def part1' (m : Map2d Nat) : Nat :=
+def part1' (m : AnyMat Nat) : Nat :=
   let c := m.width / 2
-  if h : c < m.width ∧ c < m.height then -- always true for valid inputs, but lean wants proof ...
-    m.get ⟪c⟫ ⟪c⟫
+  if hc : c < m.width ∧ c < m.height then -- always true for valid inputs, but lean wants proof ...
+    m.matrix.get' ⟪c⟫ ⟪c⟫
   else 0
 
-#guard part1' <$> prepareMap  sampleInput = some 6
+#guard part1' <$> prepareMap sampleInput = some 6
 
 -- calculate via Int to avoid nasty 0-truncation errors like last time ...
-def find (n : Nat) (m : Map2d Nat) : Option (Int × Int) :=
-  FinEnum.toList (m.Pos)
-    |>.find? (fun p ↦ m.getP p = n)
+def find (n : Nat) (m : AnyMat Nat) : Option (Int × Int) :=
+  FinEnum.toList (Idx m.height m.width)
+    |>.find? (fun p ↦ m.matrix[p] = n)
     |>.map (fun p ↦ ⟨ p.row.val, p.col.val ⟩)
 
 def mirror (p : Int × Int) := (-p.1, p.2)
@@ -123,7 +119,7 @@ def rot (p : Int × Int) := (-p.2, p.1)
 def symmetries : List (Int × Int → Int × Int) :=
   [ id, rot, rot^2, rot^3, mirror, mirror ∘ rot, mirror ∘ rot^2, mirror ∘ rot^3]
 
-def part2' (m : Map2d Nat) : Option (Int × Int) := do
+def part2' (m : AnyMat Nat) : Option (Int × Int) := do
   let mut a1 ← find 1 m
   let mut a2 ← find 2 m
   let mut a3 ← find 3 m
@@ -139,7 +135,6 @@ def part2' (m : Map2d Nat) : Option (Int × Int) := do
   let a13' := a3' - a1'
   let sym ← symmetries.find? (fun sym ↦ sym a2 = a12' ∧ sym a3 = a13')
   return a1' + sym x
-
 
 def main : List String → IO UInt32 := LibAoc.Cli.aocMain prepareMap (Functor.map part1') (Option.map part2')
 

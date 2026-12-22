@@ -1,9 +1,10 @@
 import LibAoc.Cli
-import LibAoc.Map2d
+import LibAoc.Matrix
+import LibAoc.Parse
 
-abbrev InputData := Map2d Char
+abbrev InputData := AnyMat Char
 
-def prepare (inputLines : Array String) : InputData := Map2d.ofStrings inputLines
+def prepare (inputLines : Array String) : InputData := LibAoc.Parse.asMatrix inputLines
 
 @[irreducible] def sample1 := prepare #[ "#..#", ".##.", ".##.", "#..#" ]
 @[irreducible] def sample2 := prepare #[ "#...#", ".....", "..#.#", ".....", "#.#.#" ]
@@ -12,13 +13,13 @@ def prepare (inputLines : Array String) : InputData := Map2d.ofStrings inputLine
 @[irreducible] def sample5 := prepare #[ "#.#.#", ".....", "#.#.#", ".....", "#.#.#" ]
 @[irreducible] def sample6 := prepare #[ "#####", "#####", "#####", "#####", "#####" ]
 
-def Map2d.treeAt (m : Map2d Char) (p : m.Pos) : Bool :=
-  m.getP p == '#'
+def Mat.treeAt (m : Mat h w Char) (p : Idx h w) : Bool :=
+  m[p] == '#'
 
-def trees (m : Map2d Char) : List m.Pos :=
-  FinEnum.toList (m.Pos) |>.filter m.treeAt
+def trees (m : Mat h w Char) : List (Idx h w) :=
+  FinEnum.toList (Idx h w) |>.filter m.treeAt
 
-def Map2d.isTreeSquare (m : Map2d Char) (topLeft bottomRight: m.Pos) : Bool :=
+def Mat.isTreeSquare (m : Mat h w Char) (topLeft bottomRight: Idx h w) : Bool :=
   topLeft.row < bottomRight.row
   && topLeft.col < bottomRight.col
   && ((bottomRight.row - topLeft.row) : Nat) == ((bottomRight.col - topLeft.col) : Nat)
@@ -27,13 +28,13 @@ def Map2d.isTreeSquare (m : Map2d Char) (topLeft bottomRight: m.Pos) : Bool :=
   && m.treeAt ⟨topLeft.row, bottomRight.col⟩
   && m.treeAt ⟨bottomRight.row, topLeft.col⟩
 
-def countTreeSquares (m : Map2d Char) (topLeft : m.Pos) : Nat :=
-  let sizeBound := min (m.height - topLeft.row) (m.width - topLeft.col)
+def countTreeSquares (m : Mat h w Char) (topLeft : Idx h w) : Nat :=
+  let sizeBound := min (h - topLeft.row) (w - topLeft.col)
   List.finRange sizeBound |>.countP fun (s : Fin sizeBound) ↦
-    m.isTreeSquare topLeft (.of (topLeft.row + s) (topLeft.col + s))
+    m.isTreeSquare topLeft (.ofNats (topLeft.row + s) (topLeft.col + s))
 
-def part1 (m : Map2d Char) : Nat :=
-  trees m |>.map (countTreeSquares m) |>.sum
+def part1 (m : InputData) : Nat :=
+  trees m.matrix |>.map (countTreeSquares m.matrix) |>.sum
 
 #guard part1 sample1 = 2
 #guard part1 sample2 = 2
@@ -48,23 +49,23 @@ def pairs {α : Type u} : List α → List (α × α)
 
 #eval pairs [1,2,3,4]
 
-def toSquare (p₁ : Pos2d h w) (p₂ : Pos2d h w) : Option (Vector (Pos2d h w) 4) := do
+def toSquare (p₁ : Idx h w) (p₂ : Idx h w) : Option (Vector (Idx h w) 4) := do
   -- want p₁ to be top-left of resulting square, and p₂ next in clockwise order
   guard (p₂.col > p₁.col)
   guard (p₂.row ≥ p₁.row)
   let dc : Int := p₂.col - p₁.col
   let dr : Int := p₂.row - p₁.row
-  let (p₃ : Pos2d h w) ← Pos2d.ofInts? (p₂.row + dc) (p₂.col - dr)
-  let (p₄ : Pos2d h w) ← Pos2d.ofInts? (p₃.row - dr) (p₃.col - dc)
+  let (p₃ : Idx h w) ← Idx.ofInts? (p₂.row + dc) (p₂.col - dr)
+  let (p₄ : Idx h w) ← Idx.ofInts? (p₃.row - dr) (p₃.col - dc)
   return #v[ p₁, p₂, p₃, p₄ ]
 
-def isTreeSquare2 (m : Map2d Char) (p₁ p₂ : m.Pos) : Bool :=
+def isTreeSquare2 (m : Mat h w Char) (p₁ p₂ : Idx h w) : Bool :=
   match toSquare p₁ p₂ with
   | none => false
   | some corners => corners.all (fun corner ↦ m.treeAt corner)
 
-def part2 (m : Map2d Char) : Nat :=
-  trees m |> pairs |>.countP fun p ↦ isTreeSquare2 m p.1 p.2
+def part2 (m : AnyMat Char) : Nat :=
+  trees m.matrix |> pairs |>.countP fun p ↦ isTreeSquare2 m.matrix p.1 p.2
 
 @[irreducible] def sample2_1 := prepare #[
   "#..#..#",

@@ -1,4 +1,3 @@
--- todo: consolidate with map2d
 import Batteries.Data.Fin.Basic
 import Mathlib.Data.String.Defs
 import Mathlib.Data.Nat.Dist
@@ -51,6 +50,10 @@ def ofFin (k : Fin (h*w)) : Idx h w :=
 
 def ofNats? (r c : Nat) : Option (Idx h w) :=
   if hv : r < h ∧ c < w then some ⟨ ⟨r, hv.1⟩, ⟨c, hv.2⟩ ⟩ else none
+
+def ofNats (r c : Nat)
+    (hr : r < h := by omega) (hc : c < w := by omega) : Idx h w
+  := .mk ⟨r, hr⟩ ⟨c, hc⟩
 
 def ofInts? (r c : Int) : Option (Idx h w) := do
   let r' ← r.toNat?
