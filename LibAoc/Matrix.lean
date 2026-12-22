@@ -67,6 +67,13 @@ def foldl (h w : Nat) (f : α → Idx h w → α) (init : α) : α :=
   Fin.foldl h (fun a i ↦
     Fin.foldl w (fun b j ↦ f b (Idx.mk i j)) a) init
 
+def foldlM [Monad m] (h w : Nat) (f : α → Idx h w → m α) (init : α) : m α :=
+  Fin.foldlM h (fun a i ↦
+    Fin.foldlM w (fun b j ↦ f b (Idx.mk i j)) a) init
+
+def forM [Monad m] (h w : Nat) (f : Idx h w → m Unit) : m Unit :=
+  foldlM h w (fun _ ij ↦ f ij) ()
+
 def up (ij : Idx h w) : Option (Idx h w) :=
   if ij.row.val > 0 then some ⟨⟨ij.row.val - 1, by omega⟩, ij.col⟩ else none
 

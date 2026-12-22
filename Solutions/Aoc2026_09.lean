@@ -1,6 +1,7 @@
 import LibAoc.Cli
 import LibAoc.Parse
 import LibAoc.Matrix
+import LibAoc.SUnionFind
 
 open LibAoc.Parse
 
@@ -17,6 +18,7 @@ def toBits (c : Char) : UInt8 :=
   | 'L' => 0b1111_0110
   | 'J' => 0b1111_1100
   | _   => 0b0000_0000
+
 
 section CostCalculation
 
@@ -133,69 +135,92 @@ def connected (m : Mat h w UInt8) (ij : Idx h w) : List (Idx h w) :=
       ij.move dir
     else none)
 
-def mergeColors (cm : Mat h w (Option Nat)) (colors : List Nat) : Mat h w (Option Nat) :=
-  if h : colors = [] then cm
+abbrev Components h w := SUnionFind (h*w)
+
+def Components.merge (components : Components h w) (ij ij' : Idx h w) : Components h w :=
+  components.union ij.toFin ij'.toFin
+
+def Components.update (components : Components h w) (m : Mat h w UInt8) : Components h w :=
+  Idx.foldl h w (init := components) fun cs ij ↦
+    (connected m ij).foldl (fun cs' ij' ↦ cs'.merge ij ij') cs
+
+structure SolveState h w where
+  map : Mat h w UInt8
+  components : Components h w
+
+abbrev SolveStateM h w := StateM (SolveState h w)
+
+def modifyMap (f : Mat h w UInt8 → Mat h w UInt8) : SolveStateM h w Unit :=
+  modify (fun s ↦ { s with map := f s.map })
+def modifyComponents (f : Components h w → Components h w) : SolveStateM h w Unit :=
+  modify (fun s ↦ { s with components := f s.components })
+
+def getMap (ij : Idx h w) : SolveStateM h w UInt8 := (·.map[ij]) <$> get
+def setMap (ij : Idx h w) (v : UInt8) : SolveStateM h w Unit := modifyMap (·.set ij v)
+
+def findComponent (ij : Idx h w) : SolveStateM h w (Fin (h*w)) := do
+  let s ← get
+  let ⟨cs', comp⟩  := s.components.find ij.toFin
+  set { s with components := cs' }
+  return comp
+
+def mergeComponents (ij ij' : Idx h w) : SolveStateM h w Unit := modifyComponents (·.merge ij ij')
+def updateComponents : SolveStateM h w Unit := do
+  let s ← get
+  set { s with components := s.components.update s.map }
+
+-- refine by eliminating connections that would result in a closed loop
+def refineNoLoopAtM (ij : Idx h w) : SolveStateM h w Bool := do
+  let v ← getMap ij
+  let comp ← findComponent ij
+  -- look at cells which are not yet resolved
+  if isKnownTrace v then return false
+  let forbiddenDirections ← Dir.values.filterM (fun d ↦ do
+      let dKnown := toMask d &&& knownMask
+      if (dKnown &&& ~~~v) = dKnown then
+        -- d is unknown for ij
+        match ij.move d with
+        | none => return false
+        | some ij' => do
+            let comp' ← findComponent ij'
+            return comp = comp'
+      else return false)
+  if forbiddenDirections = [] then return false
+  let vn := forbiddenDirections.foldl (fun v' d ↦ v' ||| (toMask d &&& knownMask)) v
+  setMap ij vn
+  return true
+
+def refineNoLoops : SolveStateM h w Bool :=
+  Idx.foldlM h w (fun c ij ↦ do
+      let c' ← refineNoLoopAtM ij
+      return c ∨ c')
+    false
+
+def repeatRefineNoLoops (fuel : Nat := h * w * 4) : SolveStateM h w Unit := do
+  if fuel = 0 then return ()
   else
-    let c0 := colors.min h
-    cm.map (fun c ↦ if c.any colors.contains then some c0 else c)
+    modifyMap repeatRefine
+    updateComponents
+    match ← refineNoLoops with
+    | true => repeatRefineNoLoops (fuel - 1)
+    | false => return ()
 
--- color connected cells the same "color" / none = uncolored
-def updateColoring (m : Mat h w UInt8) (cm : Mat h w (Option Nat)) : Mat h w (Option Nat) :=
-  Idx.foldl h w (init := cm) fun cm ij ↦
-    let connectedColors := (connected m ij).filterMap (cm[·])
-    match connectedColors with
-    -- for unconnected cells, only initialize color if it's a trace
-    | [] => cm.set ij (if isKnownTrace m[ij] then some ij.toFin.val else none)
-    | [c0] => cm.set ij (some c0)
-    | c :: cs => mergeColors (cm.set ij (some c)) (c :: cs)
-
-def refineNoLoopAt (m : Mat h w UInt8) (cm : Mat h w (Option Nat)) (ij : Idx h w) : Bool × Mat h w UInt8 :=
-  -- look at cells which where given a color but are not yet resolved
-  let v := m[ij]
-  let c := cm[ij]
-  if h : ¬isKnownTrace v ∧ c.isSome then
-    let forbiddenDirections := Dir.values.filter (fun d ↦
-        let dKnown := toMask d &&& knownMask
-        if (dKnown &&& ~~~v) = dKnown then
-          -- d is unknown for ij
-          match ij.move d with
-          | none => false
-          | some ij' => cm[ij'] = c
-        else false)
-    if forbiddenDirections = [] then (false, m)
-    else (true, m.set ij (forbiddenDirections.foldl (fun v' d ↦ v' ||| (toMask d &&& knownMask)) v))
-  else (false, m)
-
-def refineNoLoops (m : Mat h w UInt8) (cm : Mat h w (Option Nat)) : Bool × Mat h w UInt8 :=
-  Idx.foldl h w (fun (c, m) ij ↦
-      let (c', m') := refineNoLoopAt m cm ij
-      (c ∨ c', m'))
-    (false, m)
-
-def repeatRefineColored (m : Mat h w UInt8) (cm : Mat h w (Option Nat)) (fuel : Nat := h * w * 4) : Mat h w UInt8 × Mat h w (Option Nat):=
-  if fuel = 0 then (m, cm)
-  else
-    let m' := repeatRefine m
-    let cm' := updateColoring m' cm
-    match refineNoLoops m' cm' with
-    | (true, m'') => repeatRefineColored m'' cm' (fuel - 1)
-    | (false, m'') => (m'', cm')
-
-def refineColored (m : Mat h w UInt8) : Mat h w UInt8 × Mat h w (Option Nat) :=
+def refineColored (m : Mat h w UInt8) : SolveState h w :=
   let m' := repeatRefine m
-  let cm := updateColoring m' (Mat.const h w none)
-  repeatRefineColored m' cm
+  let cm := Components.update (SUnionFind.init (h*w)) m'
+  let s := SolveState.mk m' cm
+  (repeatRefineNoLoops.run s).2
 
 end Part2
 
-abbrev InputData := (h w : Nat) × Mat h w UInt8
+abbrev InputData := AnyMat UInt8
 
 def prepare (inputLines : Array String) : InputData :=
   let ⟨ h, w, m ⟩ := asMatrix inputLines
   ⟨h, w, m.map toBits⟩
 
 def sample := #[ "...#..", "......", "F...F.", "L..7..", "......", "...#.." ]
-def sampleMat := (prepare sample).2.2
+def sampleMat := (prepare sample).matrix
 def largeSample := #[
   "..........",
   ".|.F..|...",
@@ -211,7 +236,7 @@ def largeSample := #[
 
 def sample2 := #[ "F-7", "|#|", "L-J" ]
 
-#guard totalCost (prepare sample2).2.2 = 50104
+#guard totalCost (prepare sample2).matrix = 50104
 
 #eval IO.println <| toString <| (repeatRefine sampleMat 100).map toChar
 
@@ -221,10 +246,8 @@ def debugColor (c : Option Nat) : Char :=
   | some c' => Char.ofNat ('A'.toNat + c' % 26)
 
 def debugPrintPart2 (input : Array String) := do
-  let (m, cm) := refineColored (prepare input).2.2
+  let ⟨m, _⟩ := refineColored (prepare input).matrix
   IO.println (toString <| m.map toChar)
-  IO.println "------"
-  IO.println (toString <| cm.map debugColor)
 
 -- #eval debugPrintPart2 sample
 -- #eval debugPrintPart2 largeSample
@@ -239,7 +262,7 @@ def part1 (input : InputData) : Int :=
 
 def part2 (input : InputData) : Int :=
   let ⟨ _, _, m ⟩ := input
-  let (m', _) := refineColored m
+  let ⟨ m', _⟩ := refineColored m
   totalCost m'
 
 #guard part2 (prepare sample) = 662985
